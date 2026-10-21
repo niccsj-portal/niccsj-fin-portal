@@ -41,6 +41,25 @@ export function householdMatchesSearch(household: HouseholdRow, raw: string): bo
   return household.name.toLowerCase().includes(term);
 }
 
+/**
+ * Households whose name (the family surname) or any member's last name contains
+ * the term. Used by the contribution form to find a household by last name.
+ */
+export function householdsMatchingLastName(
+  households: HouseholdRow[],
+  members: MemberRow[],
+  raw: string,
+): HouseholdRow[] {
+  const term = raw.trim().toLowerCase();
+  if (!term) return households;
+  const matchingIds = new Set(
+    members.filter((m) => m.last_name.toLowerCase().includes(term)).map((m) => m.household_id),
+  );
+  return households.filter(
+    (h) => h.name.toLowerCase().includes(term) || matchingIds.has(h.id),
+  );
+}
+
 /** Orders households by family number (numerically), unnumbered last by name. */
 export function compareHouseholdsByFamilyNumber(a: HouseholdRow, b: HouseholdRow): number {
   if (a.family_number != null && b.family_number != null) {

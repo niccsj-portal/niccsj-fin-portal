@@ -99,9 +99,30 @@ describe('ContributionsLedgerPage (stories 4.4/4.7)', () => {
     expect(table.getByText('Eze')).toBeInTheDocument();
   });
 
-  it('summarises annual dues status (story 4.7)', async () => {
+  it('sorts by column header, toggling direction', async () => {
     renderLedger('fin_secretary');
-    expect(await screen.findByText(/annual dues/i)).toBeInTheDocument();
-    expect(screen.getByText(/1 of 2 households/i)).toBeInTheDocument();
+    await screen.findByRole('table');
+    const bodyRows = () => screen.getAllByRole('row').slice(1, -1);
+
+    // Default: newest date first (Eze 04-01, then Okeke 03-01).
+    expect(bodyRows()[0]).toHaveTextContent('Eze');
+
+    fireEvent.click(screen.getByRole('button', { name: /^amount/i }));
+    expect(bodyRows()[0]).toHaveTextContent('Okeke'); // $100 first (desc)
+    fireEvent.click(screen.getByRole('button', { name: /^amount/i }));
+    expect(bodyRows()[0]).toHaveTextContent('Eze'); // $50 first (asc)
+
+    fireEvent.click(screen.getByRole('button', { name: /^household/i }));
+    expect(bodyRows()[0]).toHaveTextContent('Eze');
+    expect(screen.getByRole('columnheader', { name: /household/i })).toHaveAttribute(
+      'aria-sort',
+      'ascending',
+    );
+  });
+
+  it('no longer shows the annual dues widget', async () => {
+    renderLedger('fin_secretary');
+    await screen.findByRole('table');
+    expect(screen.queryByText(/annual dues/i)).not.toBeInTheDocument();
   });
 });

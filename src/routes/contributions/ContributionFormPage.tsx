@@ -22,7 +22,7 @@ import {
   type ContributionFormValues,
 } from '@/lib/contributions/validation';
 import { listHouseholds, listMembers } from '@/lib/members/api';
-import { householdLabel } from '@/lib/members/search';
+import { householdLabel, householdsMatchingLastName } from '@/lib/members/search';
 import type { HouseholdRow, MemberRow } from '@/lib/members/types';
 
 const FIELD =
@@ -71,6 +71,7 @@ export function ContributionFormPage() {
   const [formError, setFormError] = useState<string | null>(null);
 
   const [newPurpose, setNewPurpose] = useState('');
+  const [lastNameSearch, setLastNameSearch] = useState('');
   const [addingPurpose, setAddingPurpose] = useState(false);
   const [correctionReason, setCorrectionReason] = useState('');
   const [reasonError, setReasonError] = useState<string | null>(null);
@@ -149,6 +150,13 @@ export function ContributionFormPage() {
     [members, householdId],
   );
 
+  const householdOptions = useMemo(() => {
+    const matches = householdsMatchingLastName(households, members, lastNameSearch);
+    if (!householdId || matches.some((h) => h.id === householdId)) return matches;
+    const selected = households.find((h) => h.id === householdId);
+    return selected ? [selected, ...matches] : matches;
+  }, [households, members, lastNameSearch, householdId]);
+
   async function onAddPurpose() {
     if (!client || !donationsParent) return;
     const name = newPurpose.trim();
@@ -209,10 +217,20 @@ export function ContributionFormPage() {
       ) : (
         <form onSubmit={onSubmit} noValidate className="mt-6 space-y-4" aria-label={title}>
           <div className="grid gap-4 sm:grid-cols-2">
+            <Field id="last_name_search" label="Search by last name">
+              <Input
+                id="last_name_search"
+                type="search"
+                placeholder="Type a last name"
+                autoComplete="off"
+                value={lastNameSearch}
+                onChange={(e) => setLastNameSearch(e.target.value)}
+              />
+            </Field>
             <Field id="household_id" label="Household" error={errors.household_id?.message}>
               <select id="household_id" className={FIELD} {...register('household_id')}>
                 <option value="">Select a household</option>
-                {households.map((h) => (
+                {householdOptions.map((h) => (
                   <option key={h.id} value={h.id}>
                     {householdLabel(h)}
                   </option>

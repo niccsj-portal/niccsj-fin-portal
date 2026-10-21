@@ -74,6 +74,37 @@ describe('ContributionFormPage — create (stories 4.2/4.8)', () => {
     expect(calls.inserted).toMatchObject({ household_id: 'h1', category_id: 'cmo', amount: 120 });
   });
 
+  it('narrows the household list by last name (household or member surname)', async () => {
+    const { client } = makeAppClient({
+      role: 'fin_secretary',
+      tables: baseTables({
+        households: {
+          rows: [
+            { id: 'h1', name: 'Okeke' },
+            { id: 'h2', name: 'Eze' },
+          ],
+        },
+        members: {
+          rows: [
+            { id: 'm1', household_id: 'h1', first_name: 'Ada', last_name: 'Okeke' },
+            { id: 'm2', household_id: 'h2', first_name: 'Bola', last_name: 'Smith' },
+          ],
+        },
+      }),
+    });
+    renderForm('/contributions/new', client);
+    await screen.findByLabelText(/household/i);
+    const search = screen.getByLabelText(/search by last name/i);
+
+    fireEvent.change(search, { target: { value: 'smi' } });
+    expect(screen.getByRole('option', { name: 'Eze' })).toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: 'Okeke' })).not.toBeInTheDocument();
+
+    fireEvent.change(search, { target: { value: 'okeke' } });
+    expect(screen.getByRole('option', { name: 'Okeke' })).toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: 'Eze' })).not.toBeInTheDocument();
+  });
+
   it('lets a recorder add a donation purpose inline (story 4.3)', async () => {
     const { client, calls } = makeAppClient({
       role: 'fin_secretary',

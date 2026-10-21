@@ -82,6 +82,49 @@ export function filterContributions(
   return rows.filter((r) => contributionMatchesFilter(r, filter, lookups));
 }
 
+export type ContributionSortKey =
+  | 'date'
+  | 'household'
+  | 'member'
+  | 'category'
+  | 'method'
+  | 'amount';
+export type SortDirection = 'asc' | 'desc';
+
+/** Returns a sorted copy; ties fall back to date (newest first) for a stable order. */
+export function sortContributions(
+  rows: ContributionRow[],
+  key: ContributionSortKey,
+  direction: SortDirection,
+  lookups: LedgerLookups,
+): ContributionRow[] {
+  const text = (r: ContributionRow): string => {
+    switch (key) {
+      case 'household':
+        return lookups.householdName(r.household_id);
+      case 'member':
+        return lookups.memberName(r.member_id);
+      case 'category':
+        return lookups.categoryName(r.category_id);
+      case 'method':
+        return r.payment_method;
+      default:
+        return r.contribution_date;
+    }
+  };
+  const sign = direction === 'asc' ? 1 : -1;
+  return [...rows].sort((a, b) => {
+    const primary =
+      key === 'amount'
+        ? Number(a.amount) - Number(b.amount)
+        : key === 'household'
+          ? text(a).localeCompare(text(b), undefined, { numeric: true, sensitivity: 'base' })
+          : text(a).localeCompare(text(b), undefined, { sensitivity: 'base' });
+    if (primary !== 0) return primary * sign;
+    return b.contribution_date.localeCompare(a.contribution_date);
+  });
+}
+
 export function totalAmount(rows: ContributionRow[]): number {
   return rows.reduce((sum, r) => sum + Number(r.amount), 0);
 }

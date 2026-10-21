@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Plus } from 'lucide-react';
+import { ArrowDown, ArrowUp, ArrowUpDown, Plus } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -21,13 +21,15 @@ import {
   filterContributions,
   formatUSD,
   recentYears,
+  sortContributions,
   totalAmount,
   type ContributionFilter,
+  type ContributionSortKey,
+  type SortDirection,
 } from '@/lib/contributions/search';
 import { listHouseholds, listMembers } from '@/lib/members/api';
 import { householdLabel } from '@/lib/members/search';
 import type { HouseholdRow, MemberRow } from '@/lib/members/types';
-import { AnnualDuesWidget } from '@/routes/contributions/AnnualDuesWidget';
 
 const FIELD =
   'h-10 rounded-md border border-input bg-background px-3 text-body-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2';
@@ -41,10 +43,10 @@ const PAYMENT_LABELS: Record<string, string> = {
 };
 
 /**
- * Contributions ledger (admin) — stories 4.4 + 4.7 + 4.8. Recorders (FS /
+ * Contributions ledger (admin) — stories 4.4 + 4.8. Recorders (FS /
  * Treasurer / Admin) see every entry; filters by year / category / household /
- * member and a free-text search refine the list client-side. An annual-dues
- * tracking widget summarises who has paid for the selected year. RLS is the
+ * member and a free-text search refine the list client-side, and column
+ * headers sort it. RLS is the
  * real boundary (PRD §7); this page assumes a recorder/privileged reader.
  */
 export function ContributionsLedgerPage() {
@@ -64,6 +66,8 @@ export function ContributionsLedgerPage() {
   const [householdId, setHouseholdId] = useState('');
   const [memberId, setMemberId] = useState('');
   const [search, setSearch] = useState('');
+  const [sortKey, setSortKey] = useState<ContributionSortKey>('date');
+  const [sortDir, setSortDir] = useState<SortDirection>('desc');
 
   const load = useCallback(async () => {
     if (!client) {
@@ -112,10 +116,48 @@ export function ContributionsLedgerPage() {
   );
 
   const visible = useMemo(
-    () => filterContributions(rows, filter, lookups),
-    [rows, filter, lookups],
+    () => sortContributions(filterContributions(rows, filter, lookups), sortKey, sortDir, lookups),
+    [rows, filter, lookups, sortKey, sortDir],
   );
   const total = useMemo(() => totalAmount(visible), [visible]);
+
+  function toggleSort(key: ContributionSortKey) {
+    if (key === sortKey) {
+      setSortDir((d) => (d === 'asc' ? 'desc' : 'asc'));
+    } else {
+      setSortKey(key);
+      setSortDir(key === 'date' || key === 'amount' ? 'desc' : 'asc');
+    }
+  }
+
+  function sortHead(column: ContributionSortKey, label: string, className?: string) {
+    const active = sortKey === column;
+    return (
+      <TableHead
+        className={className}
+        aria-sort={active ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none'}
+      >
+        <button
+          type="button"
+          onClick={() => toggleSort(column)}
+          className={`inline-flex items-center gap-1 font-medium hover:text-brand-900 ${
+            column === 'amount' ? 'flex-row-reverse' : ''
+          }`}
+        >
+          {label}
+          {active ? (
+            sortDir === 'asc' ? (
+              <ArrowUp className="h-3.5 w-3.5" aria-hidden="true" />
+            ) : (
+              <ArrowDown className="h-3.5 w-3.5" aria-hidden="true" />
+            )
+          ) : (
+            <ArrowUpDown className="h-3.5 w-3.5 opacity-40" aria-hidden="true" />
+          )}
+        </button>
+      </TableHead>
+    );
+  }
 
   const memberOptions = useMemo(
     () => (householdId ? members.filter((m) => m.household_id === householdId) : members),
@@ -136,7 +178,7 @@ export function ContributionsLedgerPage() {
         ) : null}
       </div>
 
-      <div className="mt-6 grid gap-6 lg:grid-cols-[1fr_18rem]">
+      <div className="mt-6">
         <div>
           <div className="flex flex-wrap items-end gap-3">
             <div className="flex flex-col gap-1.5">
@@ -244,12 +286,12 @@ export function ContributionsLedgerPage() {
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Date</TableHead>
-                    <TableHead>Household</TableHead>
-                    <TableHead>Member</TableHead>
-                    <TableHead>Category</TableHead>
-                    <TableHead>Method</TableHead>
-                    <TableHead className="text-right">Amount</TableHead>
+                    {sortHead('date', 'Date')}
+                    {sortHead('household', 'Household')}
+                    {sortHead('member', 'Member')}
+                    {sortHead('category', 'Category')}
+                    {sortHead('method', 'Method')}
+                    {sortHead('amount', 'Amount', 'text-right')}
                     {canEdit ? <TableHead className="text-right">Actions</TableHead> : null}
                   </TableRow>
                 </TableHeader>
@@ -297,15 +339,6 @@ export function ContributionsLedgerPage() {
             )}
           </div>
         </div>
-
-        <aside>
-          <AnnualDuesWidget
-            households={households}
-            contributions={rows}
-            categories={categories}
-            year={year}
-          />
-        </aside>
       </div>
     </div>
   );
