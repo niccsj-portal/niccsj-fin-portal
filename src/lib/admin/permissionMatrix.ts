@@ -81,7 +81,11 @@ export const PERMISSION_MATRIX: readonly PermissionRow[] = [
   row('View any member profile', [N, Y, Y, N, Y, N, Y]),
   row('Create/edit member', [N, Y, N, N, Y, N, Y]),
   row('Record contribution (main ledger)', [N, Y, Y, N, N, N, Y]),
-  row('Record sub-account income/expense (assigned group only)', [N, Y, Y, Y, Y, N, Y]),
+  row(
+    'Record sub-account income/expense (assigned group only)',
+    [N, Y, Y, Y, Y, N, Y],
+    'Admin may record/edit any group, even one not personally assigned (2026-11-27).',
+  ),
   row('View other group\u2019s sub-account details', [N, Y, Y, N, Y, C, Y], 'Finance Council: aggregate only.'),
   row('Submit monthly sub-account summary report', [N, Y, Y, Y, Y, N, Y]),
   row('Submit expense', [N, N, Y, N, N, N, Y]),

@@ -344,6 +344,24 @@ select throws_ok(
   '42501', null,
   'Group FS (CMO) may NOT record into another group (CWO)');
 
+-- === sub-account transactions: Admin full access (2026-11-27 decision) ====
+-- Admin is NOT assigned via sub_account_users yet must record/edit ANY group.
+select tests.login('00000000-0000-0000-0000-000000000008'); -- admin
+select lives_ok(
+  $$ insert into public.sub_account_transactions (sub_account_id, direction, amount)
+     values ('00000000-0000-0000-0000-0000000000f1', 'income', 2.00) $$,
+  'Admin may record into a group they are not personally assigned to (CMO)');
+
+select lives_ok(
+  $$ insert into public.sub_account_transactions (sub_account_id, direction, amount)
+     values ('00000000-0000-0000-0000-0000000000f2', 'income', 2.00) $$,
+  'Admin may record into a group they are not personally assigned to (CWO)');
+
+select lives_ok(
+  $$ update public.sub_account_transactions set description = 'admin correction'
+     where id = '00000000-0000-0000-0000-000000000a02' $$,
+  'Admin may edit/correct any group''s existing transaction (CWO)');
+
 -- === audit_log SELECT (PRD §7 "View audit log" = Admin + Chaplain) ========
 select tests.login('00000000-0000-0000-0000-000000000008'); -- admin
 select ok((select count(*) from public.audit_log) > 0,

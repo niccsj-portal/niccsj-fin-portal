@@ -162,7 +162,7 @@ The data model is defined in PRD §6.3. All tables live in the Supabase `public`
 - RLS policies are written per table per role, matching PRD §7 permission matrix exactly.
 - Example policies (illustrative):
   - `members`: a member can `SELECT` only their own household; `fin_secretary`/`chaplain`/`admin` can `SELECT` all.
-  - `sub_account_transactions`: `group_fin_sec` can `INSERT/SELECT/UPDATE` only rows where `sub_account_id` matches an entry in `sub_account_users` for the caller.
+  - `sub_account_transactions`: `group_fin_sec` can `INSERT/SELECT/UPDATE` only rows where `sub_account_id` matches an entry in `sub_account_users` for the caller; `admin` bypasses this and may `INSERT/UPDATE` any group (2026-11-27 decision).
   - `expenses`: only `chaplain` (or `admin`) may update `status` from `pending` to `approved`/`rejected`; enforced via RLS + a `before update` trigger.
 - **No business permission logic lives only in the SPA.** RLS is the source of truth.
 

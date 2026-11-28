@@ -354,7 +354,7 @@ The visual system is defined in `docs/graphics.md` and must be implemented as Ta
 | View any member profile | ❌ | ✅ | ✅ | ❌ | ✅ | ❌ | ✅ |
 | Create/edit member | ❌ | ✅ | ❌ | ❌ | ✅ | ❌ | ✅ |
 | Record contribution (main ledger) | ❌ | ✅ | ✅ | ❌ | ❌ | ❌ | ✅ |
-| Record sub-account income/expense (assigned group only) | ❌ | ✅ | ✅ | ✅ | ✅ | ❌ | ✅ |
+| Record sub-account income/expense (assigned group only) | ❌ | ✅ | ✅ | ✅ | ✅ | ❌ | ✅ (any group, not only assigned) |
 | View other group's sub-account details | ❌ | ✅ | ✅ | ❌ | ✅ | ❌ (aggregate only) | ✅ |
 | Submit monthly sub-account summary report | ❌ | ✅ | ✅ | ✅ | ✅ | ❌ | ✅ |
 | Submit expense | ❌ | ❌ | ✅ | ❌ | ❌ | ❌ | ✅ |
@@ -373,6 +373,8 @@ The visual system is defined in `docs/graphics.md` and must be implemented as Ta
 | Export reports | ❌ | ✅ | ✅ | ✅ (own group only) | ✅ | ✅ (aggregates) | ✅ |
 
 > **Note:** Finance Council is intentionally restricted to **aggregate** financial views. Per-member drill-down is reserved for the Chaplain, Financial Secretary, and Treasurer.
+>
+> **Note (2026-11-27):** Admin may record/edit any CMO/CWO sub-account ledger, even one they are not personally assigned to via `sub_account_users` — covering for an absent Group Financial Secretary. This does not change Chaplain's access (still read-only on the main ledger, still no sub-account write access).
 
 ---
 

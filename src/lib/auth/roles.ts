@@ -207,8 +207,10 @@ export function canOverseeSubAccounts(role: AppRole | null | undefined): boolean
 /**
  * Roles that MANAGE a group sub-account ledger — record income/expense and
  * submit the monthly summary (PRD §4.5/§7). Group Financial Secretary and
- * Admin. The actual group(s) a manager can touch is decided server-side by the
- * `sub_account_users` assignment via RLS; this helper only gates the UI affordance.
+ * Admin. A Group Financial Secretary is scoped server-side to their
+ * `sub_account_users` assignment via RLS; Admin bypasses that assignment and
+ * may record/edit any group (Decisions Log 2026-11-27). This helper only
+ * gates the UI affordance — RLS remains authoritative.
  */
 export const SUB_ACCOUNT_MANAGER_ROLES: readonly AppRole[] = ['group_fin_sec', 'admin'];
 

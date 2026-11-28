@@ -101,8 +101,9 @@ export async function listSubAccountTransactions(
 
 /**
  * Record an income or expense entry on a group ledger (story 6.3). A plain
- * insert: RLS rejects any sub_account the caller is not assigned to, and the
- * BEFORE trigger stamps the actor. Returns the created row.
+ * insert: RLS rejects any sub_account the caller is not assigned to — except
+ * Admin, who may record into any group (2026-11-27 decision) — and the BEFORE
+ * trigger stamps the actor. Returns the created row.
  */
 export async function recordSubAccountTransaction(
   client: SupabaseClient,
