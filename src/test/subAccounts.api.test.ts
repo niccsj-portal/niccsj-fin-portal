@@ -8,6 +8,7 @@ import {
   listSubAccounts,
   recordSubAccountTransaction,
   submitSubAccountReport,
+  updateSubAccountTransaction,
 } from '@/lib/subAccounts/api';
 import type {
   SubAccountReportRow,
@@ -98,6 +99,16 @@ describe('sub-account data access (story 6.3)', () => {
       txn_date: '2026-03-01',
     });
     expect(calls.inserted).toMatchObject({ member_id: 'm1', payee: 'Ada Obi (#12)' });
+  });
+
+  it('edits a still-active entry (story 6.3 correction)', async () => {
+    const { client, calls } = makeAppClient({
+      tables: { sub_account_transactions: { single: { ...txn, amount: 250 } } },
+    });
+    const updated = await updateSubAccountTransaction(client, 't1', { amount: 250 });
+    expect(updated.amount).toBe(250);
+    expect(calls.updated).toMatchObject({ amount: 250 });
+    expect(calls.filters).toContainEqual(['id', 't1']);
   });
 
   it('lists the category ids a group may record against', async () => {

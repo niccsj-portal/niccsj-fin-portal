@@ -63,6 +63,9 @@ export interface SubAccountTransactionInput {
   txn_date: string;
 }
 
+/** Edit an existing entry (story 6.3 correction). `sub_account_id` never changes. */
+export type SubAccountTransactionUpdate = Partial<Omit<SubAccountTransactionInput, 'sub_account_id'>>;
+
 export interface SubAccountReportRow {
   id: string;
   sub_account_id: string;

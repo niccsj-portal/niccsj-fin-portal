@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { ArrowDown, ArrowUp, ArrowUpDown, Download, Plus } from 'lucide-react';
+import { ArrowDown, ArrowUp, ArrowUpDown, Download, Pencil, Plus } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -26,6 +26,7 @@ import {
   listSubAccountTransactions,
   listSubAccounts,
   recordSubAccountTransaction,
+  updateSubAccountTransaction,
 } from '@/lib/subAccounts/api';
 import {
   buildTransactionLookups,
@@ -106,6 +107,7 @@ export function SubAccountManagerPage() {
   const [sortKey, setSortKey] = useState<SubAccountSortKey>('date');
   const [sortDir, setSortDir] = useState<SortDirection>('desc');
   const [memberSearch, setMemberSearch] = useState('');
+  const [editingId, setEditingId] = useState<string | null>(null);
 
   const {
     register,
@@ -309,13 +311,41 @@ export function SubAccountManagerPage() {
       input.member_id = null;
     }
     try {
-      await recordSubAccountTransaction(client, input);
+      if (editingId) {
+        await updateSubAccountTransaction(client, editingId, input);
+        setEditingId(null);
+      } else {
+        await recordSubAccountTransaction(client, input);
+      }
       reset({ ...emptyDefaults, direction: values.direction });
       await loadLedger();
     } catch (err) {
       setFormError(err instanceof Error ? err.message : 'We could not save this entry.');
     }
   });
+
+  // Loads an existing entry into the form so a mistake can be corrected in place.
+  function startEdit(t: SubAccountTransactionRow) {
+    setFormError(null);
+    setMemberSearch('');
+    setEditingId(t.id);
+    reset({
+      direction: t.direction,
+      amount: t.amount as unknown as number,
+      txn_date: t.txn_date,
+      category_id: t.category_id ?? '',
+      member_id: t.member_id ?? '',
+      payee: t.payee ?? '',
+      description: t.description ?? '',
+    });
+  }
+
+  function cancelEdit() {
+    setEditingId(null);
+    setFormError(null);
+    setMemberSearch('');
+    reset(emptyDefaults);
+  }
 
   const selected = subAccounts.find((s) => s.id === selectedId) ?? null;
 
@@ -411,9 +441,11 @@ export function SubAccountManagerPage() {
           onSubmit={onSubmit}
           className="mt-6 rounded-lg border border-line-200 bg-surface-0 p-4"
           noValidate
-          aria-label="Record a transaction"
+          aria-label={editingId ? 'Edit transaction' : 'Record a transaction'}
         >
-          <h2 className="font-serif text-h3 font-semibold text-brand-900">Record a transaction</h2>
+          <h2 className="font-serif text-h3 font-semibold text-brand-900">
+            {editingId ? 'Edit transaction' : 'Record a transaction'}
+          </h2>
           <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             <div className="grid gap-1.5">
               <label htmlFor="direction" className="text-caption font-medium text-ink-700">
@@ -543,10 +575,16 @@ export function SubAccountManagerPage() {
             </p>
           ) : null}
 
-          <div className="mt-4">
+          <div className="mt-4 flex items-center gap-2">
             <Button type="submit" disabled={isSubmitting}>
-              <Plus aria-hidden="true" /> {isSubmitting ? 'Saving…' : 'Add entry'}
+              {editingId ? null : <Plus aria-hidden="true" />}{' '}
+              {isSubmitting ? 'Saving…' : editingId ? 'Save changes' : 'Add entry'}
             </Button>
+            {editingId ? (
+              <Button type="button" variant="outline" onClick={cancelEdit}>
+                Cancel
+              </Button>
+            ) : null}
           </div>
         </form>
       ) : null}
@@ -610,6 +648,7 @@ export function SubAccountManagerPage() {
                   {sortHead('category', 'Category')}
                   {sortHead('payee', 'Payee / source')}
                   {sortHead('amount', 'Amount', 'text-right')}
+                  {canManage ? <TableHead className="text-right">Actions</TableHead> : null}
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -629,6 +668,19 @@ export function SubAccountManagerPage() {
                       {t.direction === 'income' ? '+' : '−'}
                       {formatUSD(t.amount)}
                     </TableCell>
+                    {canManage ? (
+                      <TableCell className="text-right">
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => startEdit(t)}
+                          aria-label={`Edit transaction on ${t.txn_date}`}
+                        >
+                          <Pencil className="h-3.5 w-3.5" aria-hidden="true" /> Edit
+                        </Button>
+                      </TableCell>
+                    ) : null}
                   </TableRow>
                 ))}
               </TableBody>

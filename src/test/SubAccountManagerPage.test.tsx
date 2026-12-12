@@ -167,6 +167,18 @@ describe('Sub-Account Manager page (stories 6.3 / 6.5 / 6.6)', () => {
     expect(screen.queryByRole('form', { name: /record a transaction/i })).not.toBeInTheDocument();
   });
 
+  it('edits an existing entry via update when the manager clicks Edit', async () => {
+    const { calls } = renderPage('group_fin_sec');
+    await screen.findByText('Raffle');
+    fireEvent.click(screen.getAllByRole('button', { name: /edit transaction/i })[0]);
+    expect(await screen.findByRole('form', { name: /edit transaction/i })).toBeInTheDocument();
+    expect(screen.getByDisplayValue('500')).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText(/amount/i), { target: { value: '550' } });
+    fireEvent.click(screen.getByRole('button', { name: /save changes/i }));
+    await waitFor(() => expect(calls.updated).toMatchObject({ amount: 550 }));
+    expect(calls.filters).toContainEqual(['id', 'a']);
+  });
+
   it('tells an unassigned user they have no sub-account', async () => {
     renderPage('group_fin_sec', { subAccounts: [] });
     expect(await screen.findByText(/not assigned to a group sub-account/i)).toBeInTheDocument();

@@ -7,6 +7,7 @@ import type {
   SubAccountRow,
   SubAccountTransactionInput,
   SubAccountTransactionRow,
+  SubAccountTransactionUpdate,
   SubAccountTransactionWithGroup,
 } from '@/lib/subAccounts/types';
 
@@ -114,6 +115,17 @@ export async function recordSubAccountTransaction(
   );
 }
 
+/** Edit a still-active entry (story 6.3 correction). RLS: the assigned manager (or Admin) only. */
+export async function updateSubAccountTransaction(
+  client: SupabaseClient,
+  id: string,
+  input: SubAccountTransactionUpdate,
+): Promise<SubAccountTransactionRow> {
+  return unwrap<SubAccountTransactionRow>(
+    await client.from('sub_account_transactions').update(input).eq('id', id).select('*').single(),
+  );
+}
+
 /** Archive (soft-delete) a transaction — never a hard delete (PRD §6.3). */
 export async function archiveSubAccountTransaction(
   client: SupabaseClient,
@@ -124,9 +136,7 @@ export async function archiveSubAccountTransaction(
     .update({ is_active: false })
     .eq('id', id);
   if (error) throw new Error(error.message);
-}
-
-/** Monthly summary snapshots for one sub-account, newest period first (story 6.5). */
+}/** Monthly summary snapshots for one sub-account, newest period first (story 6.5). */
 export async function listSubAccountReports(
   client: SupabaseClient,
   subAccountId: string,
