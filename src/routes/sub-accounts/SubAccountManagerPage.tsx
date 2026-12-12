@@ -18,6 +18,7 @@ import { canManageSubAccounts } from '@/lib/auth/roles';
 import { listCategories } from '@/lib/contributions/api';
 import type { CategoryRow } from '@/lib/contributions/types';
 import { listHouseholds, listMembers } from '@/lib/members/api';
+import { memberMatchesSearch } from '@/lib/members/search';
 import type { HouseholdRow, MemberRow } from '@/lib/members/types';
 import {
   listSubAccountCategoryIds,
@@ -104,6 +105,7 @@ export function SubAccountManagerPage() {
   const [search, setSearch] = useState('');
   const [sortKey, setSortKey] = useState<SubAccountSortKey>('date');
   const [sortDir, setSortDir] = useState<SortDirection>('desc');
+  const [memberSearch, setMemberSearch] = useState('');
 
   const {
     register,
@@ -275,14 +277,24 @@ export function SubAccountManagerPage() {
     [members],
   );
 
+  // Narrows the dues "Member" picker as the Group FS types, so a long roster
+  // doesn't have to be scrolled to find one name.
+  const duesMemberOptions = useMemo(
+    () => sortedMembers.filter((m) => memberMatchesSearch(m, memberSearch)),
+    [sortedMembers, memberSearch],
+  );
+
   const memberNameById = useMemo(() => {
     const map = new Map(members.map((m) => [m.id, memberLabel(m)]));
     return (id: string | null) => (id ? (map.get(id) ?? null) : null);
   }, [members]);
 
-  // Clear the member link whenever the category stops being a dues category.
+  // Clear the member link (and its search) whenever the category stops being a dues category.
   useEffect(() => {
-    if (!isDuesSelected) setValue('member_id', '');
+    if (!isDuesSelected) {
+      setValue('member_id', '');
+      setMemberSearch('');
+    }
   }, [isDuesSelected, setValue]);
 
   const onSubmit = handleSubmit(async (values) => {
@@ -479,19 +491,29 @@ export function SubAccountManagerPage() {
                 )}
               </label>
               {isDuesSelected ? (
-                <select
-                  id="member_id"
-                  className={FIELD}
-                  {...register('member_id')}
-                  aria-label="Member paying dues"
-                >
-                  <option value="">Select a member</option>
-                  {sortedMembers.map((m) => (
-                    <option key={m.id} value={m.id}>
-                      {memberLabel(m)}
-                    </option>
-                  ))}
-                </select>
+                <div className="grid gap-1.5">
+                  <Input
+                    type="search"
+                    placeholder="Search by name or member #"
+                    autoComplete="off"
+                    aria-label="Search members"
+                    value={memberSearch}
+                    onChange={(e) => setMemberSearch(e.target.value)}
+                  />
+                  <select
+                    id="member_id"
+                    className={FIELD}
+                    {...register('member_id')}
+                    aria-label="Member paying dues"
+                  >
+                    <option value="">Select a member</option>
+                    {duesMemberOptions.map((m) => (
+                      <option key={m.id} value={m.id}>
+                        {memberLabel(m)}
+                      </option>
+                    ))}
+                  </select>
+                </div>
               ) : (
                 <>
                   <Input id="payee" list="payee-options" {...register('payee')} />
