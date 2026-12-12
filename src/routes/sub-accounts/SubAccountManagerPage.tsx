@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Download, Plus } from 'lucide-react';
+import { ArrowDown, ArrowUp, ArrowUpDown, Download, Plus } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -32,8 +32,11 @@ import {
   formatUSD,
   isDuesCategoryName,
   monthToDate,
+  sortTransactions,
   totals,
   transactionsToCsv,
+  type SortDirection,
+  type SubAccountSortKey,
   type TransactionFilter,
 } from '@/lib/subAccounts/search';
 import type {
@@ -99,6 +102,8 @@ export function SubAccountManagerPage() {
 
   const [direction, setDirectionFilter] = useState<SubAccountTxnDirection | 'all'>('all');
   const [search, setSearch] = useState('');
+  const [sortKey, setSortKey] = useState<SubAccountSortKey>('date');
+  const [sortDir, setSortDir] = useState<SortDirection>('desc');
 
   const {
     register,
@@ -188,16 +193,54 @@ export function SubAccountManagerPage() {
     void loadLedger();
   }, [loadLedger]);
 
-  const lookups = useMemo(() => buildTransactionLookups(categories), [categories]);
+  const lookups = useMemo(() => buildTransactionLookups(categories, members), [categories, members]);
 
   const filter: TransactionFilter = useMemo(
     () => ({ direction, search }),
     [direction, search],
   );
   const visible = useMemo(
-    () => filterTransactions(rows, filter, lookups),
-    [rows, filter, lookups],
+    () => sortTransactions(filterTransactions(rows, filter, lookups), sortKey, sortDir, lookups),
+    [rows, filter, lookups, sortKey, sortDir],
   );
+
+  function toggleSort(key: SubAccountSortKey) {
+    if (key === sortKey) {
+      setSortDir((d) => (d === 'asc' ? 'desc' : 'asc'));
+    } else {
+      setSortKey(key);
+      setSortDir(key === 'date' || key === 'amount' ? 'desc' : 'asc');
+    }
+  }
+
+  function sortHead(column: SubAccountSortKey, label: string, className?: string) {
+    const active = sortKey === column;
+    return (
+      <TableHead
+        className={className}
+        aria-sort={active ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none'}
+      >
+        <button
+          type="button"
+          onClick={() => toggleSort(column)}
+          className={`inline-flex items-center gap-1 font-medium hover:text-brand-900 ${
+            column === 'amount' ? 'flex-row-reverse' : ''
+          }`}
+        >
+          {label}
+          {active ? (
+            sortDir === 'asc' ? (
+              <ArrowUp className="h-3.5 w-3.5" aria-hidden="true" />
+            ) : (
+              <ArrowDown className="h-3.5 w-3.5" aria-hidden="true" />
+            )
+          ) : (
+            <ArrowUpDown className="h-3.5 w-3.5 opacity-40" aria-hidden="true" />
+          )}
+        </button>
+      </TableHead>
+    );
+  }
 
   const allTotals = useMemo(() => totals(rows), [rows]);
   const now = useMemo(() => new Date(), []);
@@ -502,7 +545,7 @@ export function SubAccountManagerPage() {
             </label>
             <Input
               id="txn-search"
-              placeholder="Payee, category, description"
+              placeholder="Payee, last name, category, description"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               className="w-56"
@@ -540,11 +583,11 @@ export function SubAccountManagerPage() {
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Date</TableHead>
-                  <TableHead>Type</TableHead>
-                  <TableHead>Category</TableHead>
-                  <TableHead>Payee / source</TableHead>
-                  <TableHead className="text-right">Amount</TableHead>
+                  {sortHead('date', 'Date')}
+                  {sortHead('type', 'Type')}
+                  {sortHead('category', 'Category')}
+                  {sortHead('payee', 'Payee / source')}
+                  {sortHead('amount', 'Amount', 'text-right')}
                 </TableRow>
               </TableHeader>
               <TableBody>

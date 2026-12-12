@@ -1,5 +1,6 @@
 import { formatUSD } from '@/lib/contributions/search';
 import type { CategoryRow } from '@/lib/contributions/types';
+import type { MemberRow } from '@/lib/members/types';
 import type {
   SubAccountReportStatus,
   SubAccountTransactionRow,
@@ -24,11 +25,24 @@ export interface TransactionFilter {
 
 export interface TransactionLookups {
   categoryName: (id: string | null) => string;
+  /** Full "First Last" name for a dues entry's linked member, if any. */
+  memberName: (id: string | null) => string;
+  /** Last name only, used to sort the payee column by surname. */
+  memberLastName: (id: string | null) => string;
 }
 
-export function buildTransactionLookups(categories: CategoryRow[]): TransactionLookups {
+export function buildTransactionLookups(
+  categories: CategoryRow[],
+  members: MemberRow[] = [],
+): TransactionLookups {
   const cat = new Map(categories.map((c) => [c.id, c.name]));
-  return { categoryName: (id) => (id ? (cat.get(id) ?? '—') : '—') };
+  const mem = new Map(members.map((m) => [m.id, `${m.first_name} ${m.last_name}`.trim()]));
+  const lastName = new Map(members.map((m) => [m.id, m.last_name]));
+  return {
+    categoryName: (id) => (id ? (cat.get(id) ?? '—') : '—'),
+    memberName: (id) => (id ? (mem.get(id) ?? '') : ''),
+    memberLastName: (id) => (id ? (lastName.get(id) ?? '') : ''),
+  };
 }
 
 /**
@@ -55,6 +69,7 @@ export function transactionMatchesFilter(
   if (!term) return true;
   const haystack = [
     lookups.categoryName(row.category_id),
+    lookups.memberName(row.member_id),
     row.payee ?? '',
     row.description ?? '',
     String(row.amount),
@@ -70,6 +85,43 @@ export function filterTransactions(
   lookups: TransactionLookups,
 ): SubAccountTransactionRow[] {
   return rows.filter((r) => transactionMatchesFilter(r, filter, lookups));
+}
+
+export type SubAccountSortKey = 'date' | 'type' | 'category' | 'payee' | 'amount';
+export type SortDirection = 'asc' | 'desc';
+
+/**
+ * Returns a sorted copy; ties fall back to date (newest first) for a stable
+ * order. The "payee" column sorts by the linked member's last name when a
+ * dues entry has one, so Group FS users can sort the ledger by surname.
+ */
+export function sortTransactions(
+  rows: SubAccountTransactionRow[],
+  key: SubAccountSortKey,
+  direction: SortDirection,
+  lookups: TransactionLookups,
+): SubAccountTransactionRow[] {
+  const text = (r: SubAccountTransactionRow): string => {
+    switch (key) {
+      case 'type':
+        return r.direction;
+      case 'category':
+        return lookups.categoryName(r.category_id);
+      case 'payee':
+        return lookups.memberLastName(r.member_id) || (r.payee ?? '');
+      default:
+        return r.txn_date;
+    }
+  };
+  const sign = direction === 'asc' ? 1 : -1;
+  return [...rows].sort((a, b) => {
+    const primary =
+      key === 'amount'
+        ? Number(a.amount) - Number(b.amount)
+        : text(a).localeCompare(text(b), undefined, { sensitivity: 'base' });
+    if (primary !== 0) return primary * sign;
+    return b.txn_date.localeCompare(a.txn_date);
+  });
 }
 
 export interface SubAccountTotals {
